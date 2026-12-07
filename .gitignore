@@ -1,0 +1,58 @@
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution/build
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Testing/coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.hypothesis/
+
+# Environment variables/secrets
+.env
+.env.*
+!.env.example
+
+# Databases/local data
+*.db
+*.sqlite3
+*.sqlite
+
+# Logs
+*.log
+logs/
+
+# IDE/editor
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Uvicorn
+.pid
+
+# PyInstaller
+*.spec
+
+# Development files
+plan.md
+objective-function.md
+objective-functions.md

@@ -1,0 +1,17 @@
+# Core
+numpy>=1.24
+pandas>=2.0
+pymoo>=0.6.1
+scipy>=1.10
+
+# UI & visualisation.  Streamlit >= 1.50 is required for the modern `width=`
+# widget API used by the dashboard.  Tested with Streamlit 1.68.
+streamlit>=1.50
+plotly>=5.18
+folium>=0.15
+streamlit-folium>=0.25
+
+# Optional / toggleable road-network routing.  The app runs fully offline with
+# the built-in Haversine x 1.35 fallback and does not require these packages.
+# osmnx>=1.9
+# networkx>=3.0
