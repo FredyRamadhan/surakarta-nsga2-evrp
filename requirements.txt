@@ -11,6 +11,13 @@ plotly>=5.18
 folium>=0.15
 streamlit-folium>=0.25
 
+# Notebook & report generation (8-section academic analysis + headless execution)
+jupyter>=1.0
+nbconvert>=7.0
+nbformat>=5.9
+ipykernel>=6.0
+pytest>=7.0
+
 # Optional / toggleable road-network routing.  The app runs fully offline with
 # the built-in Haversine x 1.35 fallback and does not require these packages.
 # osmnx>=1.9

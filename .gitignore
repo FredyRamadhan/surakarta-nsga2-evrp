@@ -53,6 +53,11 @@ logs/
 *.spec
 
 # Development files
-plan.md
 objective-function.md
 objective-functions.md
+plan.md
+specsheet-v*.md
+
+# Dist
+*.zip
+*.rar
