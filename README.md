@@ -26,8 +26,13 @@ The app evolves complete driver shift plans with **NSGA-II**, simulates every sh
   safety state-of-charge buffer.
 - **Charging policy encoded in the chromosome**: `accept_cutoff`, `theta_low`
   (charging trigger), and `theta_target` (post-charge target).
-- **4-tab dashboard**: animated evolution process, population/chromosome
+- **5-tab dashboard**: a step-by-step **NSGA-II glass-box explainer** (chromosome
+  anatomy, P₀ vs. F₁, SBX/PM reproduction microscope, environmental selection,
+  Pareto/knee trade-off), plus animated evolution, population/chromosome
   inspector, interactive Surakarta route map, and full driver telemetry + CSV log.
+- **Reproducible academic report**: an 8-section Jupyter notebook with automatic
+  validation, 11 publication figures (dpi 200), 10 result tables, raw data, and
+  a battery-capacity sensitivity study with a Wilcoxon signed-rank test.
 - **Zero-setup data**: falls back to 4 built-in Surakarta SPKLU stations if the
   CSV is missing, empty, or contains no local rows.
 - **Fast evaluation**: ~0.35–0.58 ms per chromosome for 28–60 orders with event
@@ -63,9 +68,9 @@ Open <http://localhost:8501>.
 1. Click **Run quick demo (30 × 20)** for a preview (well under a second on
    typical hardware).
 2. Click **▶ Run NSGA-II Optimization** with the default `100 × 150` setting for
-   the full run (≈5 s; measured 4.7 s for 28 orders).
-3. Explore the four tabs. All tabs are rendered before optimisation too, so the
-   app loads immediately.
+   the full run (≈9 s; measured 8.8 s for 28 orders).
+3. Explore the five tabs. Tab 1 works immediately with a live scenario preview;
+   all tabs render before optimisation too, so the app loads instantly.
 
 ---
 
@@ -91,10 +96,11 @@ sorted by **net income ascending**.
 
 | Tab | What you get |
 |---|---|
-| ** NSGA-II Evolution Process** | Animated population scatter (battery vs. net income), per-generation slider, Pareto-rank colours, hypervolume convergence, front-size convergence |
-| ** Population & Chromosome Inspector** | Gene heatmap for any generation, parallel-coordinates policy trade-off plot, single-chromosome inspector with decoded thresholds and raw gene table |
-| ** Surakarta Route Map** | Folium map with depot, SPKLU stations, paid trips (green), deadheads (grey dashed), SPKLU detours (orange), and quick-select **Min Energy / Balanced Knee / Max Income** |
-| ** Driver Shift Telemetry & Log** | SoC timeline with safety/θ lines, cumulative income + stacked costs, KPI cards, chronological event table, CSV export |
+| **1. NSGA-II Step-by-Step Explainer** | Five glass-box stages: problem & chromosome anatomy with an interactive manual chromosome; initial population P₀ vs. final F₁; reproduction microscope (SBX + PM) with a generation slider; environmental selection with generation slider and survivor/eliminated toggle; final Pareto front, knee point, and trade-off interpretation |
+| **2. NSGA-II Evolution Process** | Animated population scatter (battery vs. net income), per-generation slider, Pareto-rank colours, hypervolume convergence, front-size convergence |
+| **3. Population & Chromosome Inspector** | Gene heatmap for any generation, parallel-coordinates policy trade-off plot, single-chromosome inspector with decoded thresholds and raw gene table |
+| **4. Surakarta Route Map** | Folium map with depot, SPKLU stations, paid trips (green), deadheads (grey dashed), SPKLU detours (orange), and quick-select **Min Energy / Balanced Knee / Max Income** |
+| **5. Driver Shift Telemetry & Log** | SoC timeline with safety/θ lines, cumulative income + stacked costs, KPI cards, chronological event table, CSV export |
 
 ---
 
@@ -102,11 +108,12 @@ sorted by **net income ascending**.
 
 ```text
 /
-├── app.py                     # Streamlit entry point & 4-tab dashboard
+├── app.py                     # Streamlit entry point & 5-tab dashboard
 ├── config.py                  # SimConfig dataclass
 ├── requirements.txt
 ├── plan.md                    # Original system specification
 ├── objective-function.md      # Objective definitions
+├── specsheet-v2.md            # Acceptance criteria for the v2 upgrade
 ├── README.md                  # This file
 ├── data/
 │   ├── loader.py              # Station loader, order generator, matrices
@@ -115,18 +122,26 @@ sorted by **net income ascending**.
 ├── core/
 │   ├── simulator.py           # Deterministic shift decoder + telemetry
 │   ├── problem.py             # pymoo ElementwiseProblem wrapper
-│   └── optimizer.py           # NSGA-II runner + generation history callback
+│   ├── nsga2_tracer.py        # NDS, crowding, SBX/PM trace, knee, snapshots
+│   └── optimizer.py           # Tracing NSGA-II runner + history callback
 ├── viz/
+│   ├── algorithm_explainer.py # Reusable matplotlib + plotly explainers
 │   ├── evolution_plots.py     # Population, hypervolume, front-size plots
 │   ├── chromosome_plots.py    # Heatmap, parallel coordinates, inspector
 │   ├── map_view.py            # Folium route map
 │   └── telemetry_plots.py     # SoC, income/cost, event-table helpers
-└── docs/
-    ├── model.md               # Mathematical model & decoding algorithm
-    ├── architecture.md        # Module architecture & data flow
-    ├── api_reference.md       # Public functions, classes, signatures
-    ├── user_guide.md          # Tab-by-tab dashboard guide
-    └── development.md         # Setup, verification, extension recipes
+├── notebooks/
+│   └── NSGA2_EVRPTW_Surakarta_Analysis.ipynb
+├── tests/
+│   └── test_nsga2_core.py     # Parity, determinism, feasibility tests
+├── docs/
+│   ├── IMPLEMENTASI_NSGA2_EVRPTW.md # Academic/engineering report
+│   ├── model.md               # Mathematical model & decoding algorithm
+│   ├── architecture.md        # Module architecture & data flow
+│   ├── api_reference.md       # Public functions, classes, signatures
+│   ├── user_guide.md          # Tab-by-tab dashboard guide
+│   └── development.md         # Setup, verification, extension recipes
+└── hasil/                     # Generated notebook artifacts (figures, tables, zip)
 ```
 
 ---
@@ -203,7 +218,7 @@ stations = load_stations()
 orders = generate_orders(28, cfg, seed=cfg.seed)
 dist_km, time_min = build_distance_matrices(orders, stations, cfg)
 
-history, pareto_X, pareto_F = run_nsga2(
+history, selection_snapshots, reproduction_traces, pareto_X, pareto_F = run_nsga2(
     cfg, stations, orders, dist_km, time_min
 )
 
@@ -223,20 +238,54 @@ See [`docs/api_reference.md`](docs/api_reference.md) for every public signature.
 
 ---
 
+## Reproducible Academic Notebook
+
+`notebooks/NSGA2_EVRPTW_Surakarta_Analysis.ipynb` contains the full 8-section
+experiment in formal Bahasa Indonesia: model formulation, chromosome anatomy,
+decoder walkthrough, initial population P₀, SBX/PM reproduction, environmental
+selection, automated validation, Pareto/knee analysis, and a battery-capacity
+sensitivity study with a Wilcoxon signed-rank test.
+
+```bash
+source venv/bin/activate
+
+# Execute headless and write all artifacts
+jupyter nbconvert --to notebook --execute --inplace \
+  --ExecutePreprocessor.timeout=600 \
+  notebooks/NSGA2_EVRPTW_Surakarta_Analysis.ipynb
+```
+
+The notebook writes to `hasil/`:
+
+- `gambar01`–`gambar10` (plus `gambar11` sensitivity appendix), dpi 200
+- `T01`–`T10` result tables
+- raw orders, stations, Pareto front, convergence, selection and trace CSVs
+- `hasil_nsga2_evrptw.zip` archive
+
+It stops with an assertion if any validation fails, so a successful headless run
+is itself a regression test.
+
+---
+
 ## Verification
 
-The four acceptance criteria from `plan.md` are covered:
+The four acceptance criteria from `plan.md` are covered, plus the v2 acceptance
+criteria from `specsheet-v2.md`:
 
 | Criterion | Status | Measured |
 |---|---|---|
-| Determinism (`run_nsga2` twice, same seed) | ✅ | `pareto_F` and `pareto_X` bit-identical |
-| SoC never below safety buffer | ✅ | min `soc_after = 0.100466` vs. buffer `0.10` |
-| All events finish by shift end | ✅ | max `end_min = 1320.0` vs. `1320` |
-| Pareto front mutually non-dominated | ✅ | 38/38 solutions, no dominator |
+| Determinism (`run_nsga2` twice, same seed) | ✅ | `pareto_F`, `pareto_X`, `R_F`, `survived_mask` bit-identical |
+| SoC never below safety buffer | ✅ | 0 violations across all 87 Pareto solutions |
+| All events finish by shift end | ✅ | 0 violations; max `end_min = 1320.0` |
+| Pareto front mutually non-dominated | ✅ | 0 dominated pairs among 87 solutions |
 | Front sorted by net income ascending | ✅ | monotonic check passed |
+| NDS / crowding parity with pymoo | ✅ | 0 front mismatches; max Δ = 1.11e-16 |
+| `pytest -q` | ✅ | 9 passed |
+| Notebook headless execution | ✅ | 21 code cells, 0 errors, 0 stderr |
+| Notebook artifacts | ✅ | `gambar01`–`gambar11`, `T01`–`T10`, raw data, ZIP |
 | Fallback with missing CSV | ✅ | 4 built-in stations |
 | `streamlit run app.py` | ✅ | HTTP 200, 0 runtime exceptions |
-| Full UI run with empty CSV | ✅ | 4 tabs, 9 charts, 0 exceptions |
+| Full UI run with empty CSV | ✅ | 5 tabs and 5 explainer steps, 0 exceptions |
 | Evaluation speed | ✅ | 0.35–0.58 ms per chromosome |
 
 Run the checks yourself with the commands in
@@ -246,6 +295,10 @@ Run the checks yourself with the commands in
 
 ## Documentation
 
+- [**Implementation Report (NSGA-II EVRPTW)**](docs/IMPLEMENTASI_NSGA2_EVRPTW.md)
+  — formal academic/engineering report: mathematical model, decoder pseudocode
+  and complexity, NSGA-II internals, validation protocol, Pareto interpretation,
+  and reproduction guide.
 - [**Model & Algorithms**](docs/model.md) — chromosome encoding, decoder
   pseudocode, charging policy, objectives, constraints, determinism.
 - [**Architecture & Data Flow**](docs/architecture.md) — module responsibilities,
