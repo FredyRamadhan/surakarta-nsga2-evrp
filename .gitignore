@@ -57,7 +57,11 @@ objective-function.md
 objective-functions.md
 plan.md
 specsheet-v*.md
+specsheet.md
 
 # Dist
 *.zip
 *.rar
+*.pdf
+/hasil
+/hasil*
